@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, ClassVar, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -13,12 +13,14 @@ if TYPE_CHECKING:
 
 
 class VacancySource(Protocol):
-    """Vacancy source contract that collects vacancy snapshots."""
+    """A source that collects vacancy snapshots.
 
-    @property
-    def source_key(self) -> str:
-        """Unique source identifier within the system."""
-        ...
+    Every source instance shares the same ``source_key`` — the identifier
+    is a class-wide constant. Changing it would break the link to all
+    persisted records, so it must never change during the source lifetime.
+    """
+
+    source_key: ClassVar[str]
 
     async def fetch(self) -> AsyncIterator[SourceVacancySnapshot]:
         """Collect and yield vacancy snapshots."""
