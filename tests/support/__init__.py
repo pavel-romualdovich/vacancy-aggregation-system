@@ -5,10 +5,30 @@ from tests.support.builders import (
     make_source_vacancy,
     make_source_vacancy_snapshot,
 )
-from tests.support.in_memory_repository import InMemoryVacancyRepository
+from tests.support.stubs import (
+    BaseExceptionSourceStub,
+    BaseVacancySourceStub,
+    CancelledErrorSourceStub,
+    CountingSourceStub,
+    FailingFetchStub,
+    FailingRepositoryStub,
+    FirstSourceStub,
+    InMemoryVacancyRepository,
+    IntermittentSourceStub,
+    SecondSourceStub,
+)
 
 __all__ = [
+    "BaseExceptionSourceStub",
+    "BaseVacancySourceStub",
+    "CancelledErrorSourceStub",
+    "CountingSourceStub",
+    "FailingFetchStub",
+    "FailingRepositoryStub",
+    "FirstSourceStub",
     "InMemoryVacancyRepository",
+    "IntermittentSourceStub",
+    "SecondSourceStub",
     "make_domain_vacancy",
     "make_source_vacancy",
     "make_source_vacancy_snapshot",

@@ -1,4 +1,4 @@
-"""In-memory vacancy repository used in tests and local runs."""
+"""Test repository stubs: in-memory fake and failing stub."""
 
 from __future__ import annotations
 
@@ -57,3 +57,39 @@ class InMemoryVacancyRepository:
     async def save_domain_vacancy(self, domain: DomainVacancy) -> None:
         """Persist a domain vacancy, upserting by id."""
         self._domains[domain.id] = domain
+
+
+class FailingRepositoryStub:
+    """A VacancyRepository stub that raises RuntimeError on every call.
+
+    Useful for testing error resilience — components that should not crash
+    when the repository is unavailable.
+    """
+
+    async def find_source_vacancy(self, ref: SourceRef) -> SourceVacancy | None:  # noqa: ARG002
+        """Reject with an error."""
+        msg = "db unavailable"
+        raise RuntimeError(msg)
+
+    async def find_domain_candidates(
+        self,
+        key: CandidateKey,  # noqa: ARG002
+    ) -> Sequence[DomainVacancy]:
+        """Reject with an error."""
+        msg = "db unavailable"
+        raise RuntimeError(msg)
+
+    async def find_sources_of(self, domain_id: UUID) -> Sequence[SourceVacancy]:  # noqa: ARG002
+        """Reject with an error."""
+        msg = "db unavailable"
+        raise RuntimeError(msg)
+
+    async def save_source_vacancy(self, source: SourceVacancy) -> None:  # noqa: ARG002
+        """Reject with an error."""
+        msg = "db unavailable"
+        raise RuntimeError(msg)
+
+    async def save_domain_vacancy(self, domain: DomainVacancy) -> None:  # noqa: ARG002
+        """Reject with an error."""
+        msg = "db unavailable"
+        raise RuntimeError(msg)
