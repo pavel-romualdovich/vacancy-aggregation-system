@@ -1,9 +1,9 @@
 """Domain service: collecting vacancy data from multiple sources.
 
-The collector drives the :class:`VacancySource` → :func:`resolve_vacancy_snapshot`
-pipeline: it iterates over every configured source and forwards each snapshot to
-the resolver. A failure in any source or snapshot never stops the remaining
-sources from being processed.
+The collector drives the :class:`FullVacancySource` →
+:func:`resolve_vacancy_snapshot` pipeline: it iterates over every configured
+source and forwards each snapshot to the resolver. A failure in any source or
+snapshot never stops the remaining sources from being processed.
 """
 
 from __future__ import annotations
@@ -19,12 +19,12 @@ if TYPE_CHECKING:
     from datetime import timedelta
 
     from vacancy_aggregator.core.ports.repository import VacancyRepository
-    from vacancy_aggregator.core.ports.vacancy_source import VacancySource
+    from vacancy_aggregator.core.ports.vacancy_source import FullVacancySource
 
 
 async def collect_all(
     repo: VacancyRepository,
-    sources: Iterable[VacancySource],
+    sources: Iterable[FullVacancySource],
     *,
     window: timedelta = DEFAULT_WINDOW,
 ) -> None:
@@ -41,7 +41,7 @@ async def collect_all(
     """
     for source in sources:
         try:
-            snapshots = source.fetch()
+            snapshots = source.fetch_all_snapshots()
         except Exception:  # noqa: S112 — intentionally swallowed
             continue
 

@@ -1,4 +1,4 @@
-"""Storage port used by the vacancy resolver."""
+"""Storage port used by the vacancy services."""
 
 from __future__ import annotations
 
@@ -6,15 +6,17 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from datetime import datetime
     from uuid import UUID
 
     from vacancy_aggregator.core.models.canonical_vacancy import CanonicalVacancy
+    from vacancy_aggregator.core.models.source_state import SourceState
     from vacancy_aggregator.core.models.source_vacancy import SourceVacancy
     from vacancy_aggregator.core.models.values import CandidateKey, SourceRef
 
 
 class VacancyRepository(Protocol):
-    """Storage contract used by the vacancy resolver.
+    """Storage contract used by the vacancy services.
 
     The repository is deliberately dumb: it stores and retrieves records by
     key, and knows nothing about the deduplication rule. Searching for
@@ -24,6 +26,16 @@ class VacancyRepository(Protocol):
 
     async def find_source_vacancy(self, ref: SourceRef) -> SourceVacancy | None:
         """Return the stored source vacancy for a ref, or None."""
+        ...
+
+    async def find_active_source_vacancies(
+        self, source_key: str, *, last_seen_before: datetime
+    ) -> Sequence[SourceVacancy]:
+        """Return active source vacancies last seen before a moment.
+
+        Only vacancies of ``source_key`` with ``last_seen_at`` strictly
+        earlier than ``last_seen_before`` are returned.
+        """
         ...
 
     async def find_canonical_candidates(
@@ -40,10 +52,18 @@ class VacancyRepository(Protocol):
         """Return every source vacancy linked to a canonical vacancy."""
         ...
 
+    async def find_source_state(self, source_key: str) -> SourceState | None:
+        """Return the stored state of a source, or None."""
+        ...
+
     async def save_source_vacancy(self, source: SourceVacancy) -> None:
         """Persist a source vacancy, upserting by ref."""
         ...
 
     async def save_canonical_vacancy(self, canonical: CanonicalVacancy) -> None:
         """Persist a canonical vacancy, upserting by id."""
+        ...
+
+    async def save_source_state(self, state: SourceState) -> None:
+        """Persist source state, upserting by ``source_key``."""
         ...

@@ -10,6 +10,7 @@ from vacancy_aggregator.core.models import (
     Employer,
     Region,
     SourceRef,
+    SourceState,
     SourceVacancy,
     SourceVacancySnapshot,
     Title,
@@ -43,6 +44,7 @@ def make_source_vacancy(
     skills: Skills | None = None,
     detected_updated_at: datetime | None = None,
     canonical_id: UUID | None = None,
+    is_active: bool = True,
 ) -> SourceVacancy:
     """Build a SourceVacancy with convenient defaults."""
     return SourceVacancy(
@@ -59,6 +61,7 @@ def make_source_vacancy(
         last_seen_at=last_seen_at,
         detected_updated_at=detected_updated_at,
         canonical_id=canonical_id,
+        is_active=is_active,
     )
 
 
@@ -117,6 +120,18 @@ def make_canonical_vacancy(
         ),
         published_at=published_at,
         inactive_since=inactive_since,
+    )
+
+
+def make_source_state(
+    *,
+    source_key: str = "hh",
+    last_successful_full_scan_at: datetime | None = LAST_SEEN_AT,
+) -> SourceState:
+    """Build a SourceState with convenient defaults."""
+    return SourceState(
+        source_key=source_key,
+        last_successful_full_scan_at=last_successful_full_scan_at,
     )
 
 

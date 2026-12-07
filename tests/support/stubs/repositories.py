@@ -6,9 +6,11 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from datetime import datetime
     from uuid import UUID
 
     from vacancy_aggregator.core.models.canonical_vacancy import CanonicalVacancy
+    from vacancy_aggregator.core.models.source_state import SourceState
     from vacancy_aggregator.core.models.source_vacancy import SourceVacancy
     from vacancy_aggregator.core.models.values import CandidateKey, SourceRef
 
@@ -24,10 +26,25 @@ class InMemoryVacancyRepository:
         """Create an empty repository."""
         self._sources: dict[SourceRef, SourceVacancy] = {}
         self._canonicals: dict[UUID, CanonicalVacancy] = {}
+        self._source_states: dict[str, SourceState] = {}
 
     async def find_source_vacancy(self, ref: SourceRef) -> SourceVacancy | None:
         """Return the stored source vacancy for a ref, or None."""
         return self._sources.get(ref)
+
+    async def find_active_source_vacancies(
+        self, source_key: str, *, last_seen_before: datetime
+    ) -> Sequence[SourceVacancy]:
+        """Return active source vacancies last seen before a moment."""
+        return tuple(
+            source
+            for source in self._sources.values()
+            if (
+                source.ref.source == source_key
+                and source.is_active
+                and source.last_seen_at < last_seen_before
+            )
+        )
 
     async def find_canonical_candidates(
         self, key: CandidateKey
@@ -52,6 +69,10 @@ class InMemoryVacancyRepository:
             if source.canonical_id == canonical_id
         )
 
+    async def find_source_state(self, source_key: str) -> SourceState | None:
+        """Return the stored state of a source, or None."""
+        return self._source_states.get(source_key)
+
     async def save_source_vacancy(self, source: SourceVacancy) -> None:
         """Persist a source vacancy, upserting by ref."""
         self._sources[source.ref] = source
@@ -59,6 +80,10 @@ class InMemoryVacancyRepository:
     async def save_canonical_vacancy(self, canonical: CanonicalVacancy) -> None:
         """Persist a canonical vacancy, upserting by id."""
         self._canonicals[canonical.id] = canonical
+
+    async def save_source_state(self, state: SourceState) -> None:
+        """Persist source state, upserting by source_key."""
+        self._source_states[state.source_key] = state
 
 
 class FailingRepositoryStub:
@@ -69,6 +94,16 @@ class FailingRepositoryStub:
     """
 
     async def find_source_vacancy(self, ref: SourceRef) -> SourceVacancy | None:  # noqa: ARG002
+        """Reject with an error."""
+        msg = "db unavailable"
+        raise RuntimeError(msg)
+
+    async def find_active_source_vacancies(
+        self,
+        source_key: str,  # noqa: ARG002
+        *,
+        last_seen_before: datetime,  # noqa: ARG002
+    ) -> Sequence[SourceVacancy]:
         """Reject with an error."""
         msg = "db unavailable"
         raise RuntimeError(msg)
@@ -86,12 +121,22 @@ class FailingRepositoryStub:
         msg = "db unavailable"
         raise RuntimeError(msg)
 
+    async def find_source_state(self, source_key: str) -> SourceState | None:  # noqa: ARG002
+        """Reject with an error."""
+        msg = "db unavailable"
+        raise RuntimeError(msg)
+
     async def save_source_vacancy(self, source: SourceVacancy) -> None:  # noqa: ARG002
         """Reject with an error."""
         msg = "db unavailable"
         raise RuntimeError(msg)
 
     async def save_canonical_vacancy(self, canonical: CanonicalVacancy) -> None:  # noqa: ARG002
+        """Reject with an error."""
+        msg = "db unavailable"
+        raise RuntimeError(msg)
+
+    async def save_source_state(self, state: SourceState) -> None:  # noqa: ARG002
         """Reject with an error."""
         msg = "db unavailable"
         raise RuntimeError(msg)

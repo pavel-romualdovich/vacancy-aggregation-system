@@ -11,6 +11,7 @@ from tests.support.stubs.sources import (
     CountingSourceStub,
     FailingFetchStub,
     FirstSourceStub,
+    IncrementalSourceStub,
     IntermittentSourceStub,
     SecondSourceStub,
 )
@@ -24,6 +25,7 @@ __all__ = [
     "FailingRepositoryStub",
     "FirstSourceStub",
     "InMemoryVacancyRepository",
+    "IncrementalSourceStub",
     "IntermittentSourceStub",
     "SecondSourceStub",
 ]

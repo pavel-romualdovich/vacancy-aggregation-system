@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
+    from datetime import datetime
 
     from vacancy_aggregator.core.models.source_vacancy_snapshot import (
         SourceVacancySnapshot,
@@ -31,7 +32,7 @@ class _SnapshotIterator:
 
 
 class BaseVacancySourceStub:
-    """Base for test vacancy source stubs.
+    """Base for test vacancy source stubs supporting both collection modes.
 
     Subclasses must define ``source_key``.
     """
@@ -48,6 +49,14 @@ class BaseVacancySourceStub:
                 raise ValueError(msg)
         self._snapshots = snapshots
 
-    def fetch(self) -> AsyncIterator[SourceVacancySnapshot]:
-        """Return an async iterator over the stored snapshots."""
+    def fetch_all_snapshots(self) -> AsyncIterator[SourceVacancySnapshot]:
+        """Return an async iterator over all stored snapshots."""
         return _SnapshotIterator(self._snapshots)
+
+    def fetch_incremental_snapshots(
+        self, since: datetime
+    ) -> AsyncIterator[SourceVacancySnapshot]:
+        """Return snapshots collected at or after ``since``."""
+        return _SnapshotIterator(
+            [snapshot for snapshot in self._snapshots if snapshot.collected_at >= since]
+        )

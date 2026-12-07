@@ -2,6 +2,7 @@
 
 from tests.support.builders import (
     make_canonical_vacancy,
+    make_source_state,
     make_source_vacancy,
     make_source_vacancy_snapshot,
 )
@@ -13,6 +14,7 @@ from tests.support.stubs import (
     FailingFetchStub,
     FailingRepositoryStub,
     FirstSourceStub,
+    IncrementalSourceStub,
     InMemoryVacancyRepository,
     IntermittentSourceStub,
     SecondSourceStub,
@@ -27,9 +29,11 @@ __all__ = [
     "FailingRepositoryStub",
     "FirstSourceStub",
     "InMemoryVacancyRepository",
+    "IncrementalSourceStub",
     "IntermittentSourceStub",
     "SecondSourceStub",
     "make_canonical_vacancy",
+    "make_source_state",
     "make_source_vacancy",
     "make_source_vacancy_snapshot",
 ]

@@ -11,6 +11,7 @@ from vacancy_aggregator.core.models.enums import (
     Specialization,
     WorkFormat,
 )
+from vacancy_aggregator.core.models.source_state import SourceState
 from vacancy_aggregator.core.models.source_vacancy import SourceVacancy
 from vacancy_aggregator.core.models.source_vacancy_snapshot import (
     SourceVacancySnapshot,
@@ -40,6 +41,7 @@ __all__ = [
     "Salary",
     "Skills",
     "SourceRef",
+    "SourceState",
     "SourceVacancy",
     "SourceVacancySnapshot",
     "Specialization",
