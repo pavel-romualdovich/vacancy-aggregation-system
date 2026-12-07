@@ -140,7 +140,7 @@ class CandidateKey:
     """Lookup key for deduplication candidates.
 
     The key is derived from the deduplication rule: equality on employer,
-    title and region. A repository uses it as an index over domain vacancies;
+    title and region. A repository uses it as an index over canonical vacancies;
     the final verdict stays with ``is_duplicate``.
     """
 

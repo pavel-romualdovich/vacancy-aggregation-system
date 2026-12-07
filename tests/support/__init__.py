@@ -1,7 +1,7 @@
 """Shared test doubles and builders."""
 
 from tests.support.builders import (
-    make_domain_vacancy,
+    make_canonical_vacancy,
     make_source_vacancy,
     make_source_vacancy_snapshot,
 )
@@ -29,7 +29,7 @@ __all__ = [
     "InMemoryVacancyRepository",
     "IntermittentSourceStub",
     "SecondSourceStub",
-    "make_domain_vacancy",
+    "make_canonical_vacancy",
     "make_source_vacancy",
     "make_source_vacancy_snapshot",
 ]

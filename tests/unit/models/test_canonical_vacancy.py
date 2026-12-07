@@ -1,12 +1,12 @@
-"""Tests for the DomainVacancy entity invariants."""
+"""Tests for the CanonicalVacancy entity invariants."""
 
 from __future__ import annotations
 
 import pytest
-from tests.support.builders import PUBLISHED_AT, make_domain_vacancy
+from tests.support.builders import PUBLISHED_AT, make_canonical_vacancy
 
 from vacancy_aggregator.core.models import (
-    DomainVacancy,
+    CanonicalVacancy,
     Employer,
     Skills,
     Title,
@@ -15,21 +15,21 @@ from vacancy_aggregator.core.models import (
 
 
 def test_is_active_when_no_inactive_since() -> None:
-    assert make_domain_vacancy().is_active is True
+    assert make_canonical_vacancy().is_active is True
 
 
 def test_is_inactive_when_inactive_since_set() -> None:
-    vacancy = make_domain_vacancy(inactive_since=PUBLISHED_AT)
+    vacancy = make_canonical_vacancy(inactive_since=PUBLISHED_AT)
     assert vacancy.is_active is False
 
 
 def test_rejects_empty_description() -> None:
     with pytest.raises(ValueError, match="description"):
-        make_domain_vacancy(description="")
+        make_canonical_vacancy(description="")
 
 
 def test_accepts_none_optional_fields() -> None:
-    vacancy = DomainVacancy(
+    vacancy = CanonicalVacancy(
         business_fields=VacancyBusinessFields(
             title=Title("python developer"),
             employer=Employer("acme"),
@@ -43,5 +43,5 @@ def test_accepts_none_optional_fields() -> None:
 
 
 def test_accepts_normalized_skills() -> None:
-    vacancy = make_domain_vacancy(skills=Skills(["python", "django"]))
+    vacancy = make_canonical_vacancy(skills=Skills(["python", "django"]))
     assert vacancy.business_fields.skills == frozenset({"python", "django"})

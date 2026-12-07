@@ -24,10 +24,10 @@ class VacancyBusinessFields:
 
     One source of truth for the unified vacancy representation: the
     :class:`SourceVacancySnapshot` carries them from the source, the
-    :class:`SourceVacancy` record persists them, the :class:`DomainVacancy`
+    :class:`SourceVacancy` record persists them, the :class:`CanonicalVacancy`
     merges them. Models *contain* this value object instead of inheriting
     from it, so the frozen status stays a property of each container — the
-    snapshot is frozen, the record and the domain are not. The non-empty
+    snapshot is frozen, the record and the canonical are not. The non-empty
     description invariant lives here, so every container enforces it
     identically. Activity and service fields (ref, dates, links) are
     model-specific and stay in the containing models.

@@ -28,8 +28,8 @@ class SourceVacancy:
     :class:`SourceRef` — ``(source, source_id)`` is globally unique. The
     service dates stay here and never leak into the public API. The public
     link is not stored: the adapter builds it from ``source_id`` on demand.
-    ``domain_id`` links this observation to its merged
-    :class:`DomainVacancy`; it is None until the resolver attaches the
+    ``canonical_id`` links this observation to its merged
+    :class:`CanonicalVacancy`; it is None until the resolver attaches the
     record.
 
     ``published_at`` is a snapshot taken on the first sight of the vacancy in
@@ -46,7 +46,7 @@ class SourceVacancy:
     business_fields: VacancyBusinessFields
     published_at: datetime
     last_seen_at: datetime
-    domain_id: UUID | None = None
+    canonical_id: UUID | None = None
     detected_updated_at: datetime | None = None
     is_active: bool = True
 

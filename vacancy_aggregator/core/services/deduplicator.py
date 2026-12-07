@@ -1,4 +1,4 @@
-"""Domain service: duplicate detection between a source and a domain vacancy."""
+"""Domain service: duplicate detection between a source and a canonical vacancy."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Final
 from vacancy_aggregator.core.models.values import CandidateKey
 
 if TYPE_CHECKING:
-    from vacancy_aggregator.core.models.domain_vacancy import DomainVacancy
+    from vacancy_aggregator.core.models.canonical_vacancy import CanonicalVacancy
     from vacancy_aggregator.core.models.source_vacancy import SourceVacancy
 
 DEFAULT_WINDOW: Final = timedelta(days=30)
@@ -34,7 +34,7 @@ def candidate_key(candidate: SourceVacancy) -> CandidateKey | None:
 
 def is_duplicate(
     candidate: SourceVacancy,
-    existing: DomainVacancy,
+    existing: CanonicalVacancy,
     *,
     window: timedelta = timedelta(days=30),
 ) -> bool:

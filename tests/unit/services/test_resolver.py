@@ -12,15 +12,15 @@ from tests.support import InMemoryVacancyRepository
 from tests.support.builders import (
     LAST_SEEN_AT,
     PUBLISHED_AT,
-    make_domain_vacancy,
+    make_canonical_vacancy,
     make_source_vacancy,
     make_source_vacancy_snapshot,
 )
 
 from vacancy_aggregator.core.models import (
     CandidateKey,
+    CanonicalVacancy,
     Currency,
-    DomainVacancy,
     Employer,
     Region,
     Salary,
@@ -31,7 +31,7 @@ from vacancy_aggregator.core.models import (
     Title,
     VacancyBusinessFields,
 )
-from vacancy_aggregator.core.services.merger import build_domain_vacancy
+from vacancy_aggregator.core.services.merger import build_canonical_vacancy
 from vacancy_aggregator.core.services.resolver import resolve_vacancy_snapshot
 
 LATER_SEEN = LAST_SEEN_AT + timedelta(days=1)
@@ -54,54 +54,58 @@ def make_salary(amount: int) -> Salary:
     return Salary(from_amount=amount, to_amount=None, currency=Currency.RUB, gross=True)
 
 
-async def stored_domain(
-    repo: InMemoryVacancyRepository, domain: DomainVacancy
-) -> DomainVacancy | None:
-    """Return the stored domain vacancy with the same id, or None."""
-    if domain.business_fields.region is None:
+async def stored_canonical(
+    repo: InMemoryVacancyRepository, canonical: CanonicalVacancy
+) -> CanonicalVacancy | None:
+    """Return the stored canonical vacancy with the same id, or None."""
+    if canonical.business_fields.region is None:
         return None
     key = CandidateKey(
-        employer=domain.business_fields.employer,
-        title=domain.business_fields.title,
-        region=domain.business_fields.region,
+        employer=canonical.business_fields.employer,
+        title=canonical.business_fields.title,
+        region=canonical.business_fields.region,
     )
-    for candidate in await repo.find_domain_candidates(key):
-        if candidate.id == domain.id:
+    for candidate in await repo.find_canonical_candidates(key):
+        if candidate.id == canonical.id:
             return candidate
     return None
 
 
-async def is_untouched(repo: InMemoryVacancyRepository, domain: DomainVacancy) -> bool:
-    """Return True when the domain vacancy was saved and never rewritten."""
-    return await stored_domain(repo, domain) is domain
+async def is_untouched(
+    repo: InMemoryVacancyRepository, canonical: CanonicalVacancy
+) -> bool:
+    """Return True when the canonical vacancy was saved and never rewritten."""
+    return await stored_canonical(repo, canonical) is canonical
 
 
-async def domain_of(repo: InMemoryVacancyRepository, ref: SourceRef) -> DomainVacancy:
-    """Return the domain vacancy an observation is linked to."""
+async def canonical_of(
+    repo: InMemoryVacancyRepository, ref: SourceRef
+) -> CanonicalVacancy:
+    """Return the canonical vacancy an observation is linked to."""
     source = await repo.find_source_vacancy(ref)
     assert source is not None
-    assert source.domain_id is not None
-    for domain in await repo.find_domain_candidates(
+    assert source.canonical_id is not None
+    for canonical in await repo.find_canonical_candidates(
         CandidateKey(
             employer=source.business_fields.employer,
             title=source.business_fields.title,
             region=source.business_fields.region,  # type: ignore[arg-type]
         )
     ):
-        if domain.id == source.domain_id:
-            return domain
-    pytest.fail(f"linked domain {source.domain_id} is not found")
+        if canonical.id == source.canonical_id:
+            return canonical
+    pytest.fail(f"linked canonical {source.canonical_id} is not found")
 
 
 async def link(
     repo: InMemoryVacancyRepository, source: SourceVacancy
-) -> tuple[SourceVacancy, DomainVacancy]:
-    """Persist a source vacancy together with its materialized domain."""
-    domain = build_domain_vacancy([source])
-    await repo.save_domain_vacancy(domain)
-    linked = replace(source, domain_id=domain.id)
+) -> tuple[SourceVacancy, CanonicalVacancy]:
+    """Persist a source vacancy together with its materialized canonical."""
+    canonical = build_canonical_vacancy([source])
+    await repo.save_canonical_vacancy(canonical)
+    linked = replace(source, canonical_id=canonical.id)
     await repo.save_source_vacancy(linked)
-    return linked, domain
+    return linked, canonical
 
 
 def reobserve(
@@ -132,7 +136,7 @@ def reobserve(
 # --------------------------------------------------------------------------
 
 
-async def test_first_observation_creates_domain() -> None:
+async def test_first_observation_creates_canonical() -> None:
     repo = InMemoryVacancyRepository()
     candidate = make_source_vacancy_snapshot(ref=HH_REF)
 
@@ -142,24 +146,24 @@ async def test_first_observation_creates_domain() -> None:
     assert stored is not None
     assert stored.detected_updated_at is None
     assert stored.published_at == candidate.published_at
-    domain = await domain_of(repo, HH_REF)
-    assert domain.business_fields.title == candidate.business_fields.title
-    assert domain.business_fields.employer == candidate.business_fields.employer
-    assert domain.business_fields.region == candidate.business_fields.region
-    assert domain.published_at == candidate.published_at
-    assert list(await repo.find_sources_of(domain.id)) == [stored]
+    canonical = await canonical_of(repo, HH_REF)
+    assert canonical.business_fields.title == candidate.business_fields.title
+    assert canonical.business_fields.employer == candidate.business_fields.employer
+    assert canonical.business_fields.region == candidate.business_fields.region
+    assert canonical.published_at == candidate.published_at
+    assert list(await repo.find_sources_of(canonical.id)) == [stored]
 
 
 async def test_missing_region_skips_candidate_search_and_creates() -> None:
     repo = InMemoryVacancyRepository()
-    neighbour = make_domain_vacancy()
-    await repo.save_domain_vacancy(neighbour)
+    neighbour = make_canonical_vacancy()
+    await repo.save_canonical_vacancy(neighbour)
 
     await resolve_vacancy_snapshot(
         make_source_vacancy_snapshot(ref=HH_REF, region=None), repo
     )
 
-    created = await domain_of(repo, HH_REF)
+    created = await canonical_of(repo, HH_REF)
     assert created.id != neighbour.id
     assert created.business_fields.region is None
     assert await is_untouched(repo, neighbour)
@@ -188,19 +192,19 @@ async def test_missing_region_skips_candidate_search_and_creates() -> None:
         ),
     ],
 )
-async def test_not_a_duplicate_creates_new_domain(
+async def test_not_a_duplicate_creates_new_canonical(
     snapshot: SourceVacancySnapshot,
 ) -> None:
     repo = InMemoryVacancyRepository()
-    neighbour = make_domain_vacancy()
-    await repo.save_domain_vacancy(neighbour)
+    neighbour = make_canonical_vacancy()
+    await repo.save_canonical_vacancy(neighbour)
 
     await resolve_vacancy_snapshot(snapshot, repo)
 
     stored = await repo.find_source_vacancy(HH_REF)
     assert stored is not None
     assert stored.detected_updated_at is None
-    created = await domain_of(repo, HH_REF)
+    created = await canonical_of(repo, HH_REF)
     assert created.id != neighbour.id
     assert created.business_fields.title == snapshot.business_fields.title
     assert created.business_fields.employer == snapshot.business_fields.employer
@@ -213,7 +217,7 @@ async def test_not_a_duplicate_creates_new_domain(
 
 
 @pytest.mark.parametrize(
-    ("domain_kwargs", "candidate_kwargs", "expected_field", "expected_value"),
+    ("canonical_kwargs", "candidate_kwargs", "expected_field", "expected_value"),
     [
         pytest.param(
             {"description": "old"},
@@ -238,18 +242,18 @@ async def test_not_a_duplicate_creates_new_domain(
         ),
     ],
 )
-async def test_single_candidate_links_and_rebuilds_domain(
-    domain_kwargs: dict[str, Any],
+async def test_single_candidate_links_and_rebuilds_canonical(
+    canonical_kwargs: dict[str, Any],
     candidate_kwargs: dict[str, Any],
     expected_field: str,
     expected_value: object,
 ) -> None:
     repo = InMemoryVacancyRepository()
     _, existing = await link(repo, make_source_vacancy(ref=HABR_REF))
-    await repo.save_domain_vacancy(
+    await repo.save_canonical_vacancy(
         replace(
             existing,
-            business_fields=replace(existing.business_fields, **domain_kwargs),
+            business_fields=replace(existing.business_fields, **canonical_kwargs),
         )
     )
     candidate = make_source_vacancy_snapshot(ref=HH_REF, **candidate_kwargs)
@@ -258,11 +262,11 @@ async def test_single_candidate_links_and_rebuilds_domain(
 
     stored = await repo.find_source_vacancy(HH_REF)
     assert stored is not None
-    assert stored.domain_id == existing.id
-    domain = await domain_of(repo, HH_REF)
-    assert domain.id == existing.id
-    assert getattr(domain.business_fields, expected_field) == expected_value
-    assert {source.ref for source in await repo.find_sources_of(domain.id)} == {
+    assert stored.canonical_id == existing.id
+    canonical = await canonical_of(repo, HH_REF)
+    assert canonical.id == existing.id
+    assert getattr(canonical.business_fields, expected_field) == expected_value
+    assert {source.ref for source in await repo.find_sources_of(canonical.id)} == {
         HABR_REF,
         HH_REF,
     }
@@ -279,17 +283,17 @@ async def test_linking_merges_previously_linked_sources() -> None:
 
     stored = await repo.find_source_vacancy(HH_REF)
     assert stored is not None
-    assert stored.domain_id == existing.id
-    domain = await domain_of(repo, HH_REF)
-    assert domain.id == existing.id
-    assert domain.business_fields.skills == Skills({"go", "python"})
-    assert {source.ref for source in await repo.find_sources_of(domain.id)} == {
+    assert stored.canonical_id == existing.id
+    canonical = await canonical_of(repo, HH_REF)
+    assert canonical.id == existing.id
+    assert canonical.business_fields.skills == Skills({"go", "python"})
+    assert {source.ref for source in await repo.find_sources_of(canonical.id)} == {
         HABR_REF,
         HH_REF,
     }
     other = await repo.find_source_vacancy(HABR_REF)
     assert other is not None
-    assert other.domain_id == existing.id
+    assert other.canonical_id == existing.id
 
 
 # --------------------------------------------------------------------------
@@ -299,16 +303,16 @@ async def test_linking_merges_previously_linked_sources() -> None:
 
 async def test_multiple_candidates_leave_observation_unlinked() -> None:
     repo = InMemoryVacancyRepository()
-    first = make_domain_vacancy()
-    second = make_domain_vacancy()
-    await repo.save_domain_vacancy(first)
-    await repo.save_domain_vacancy(second)
+    first = make_canonical_vacancy()
+    second = make_canonical_vacancy()
+    await repo.save_canonical_vacancy(first)
+    await repo.save_canonical_vacancy(second)
 
     await resolve_vacancy_snapshot(make_source_vacancy_snapshot(ref=HH_REF), repo)
 
     stored = await repo.find_source_vacancy(HH_REF)
     assert stored is not None
-    assert stored.domain_id is None
+    assert stored.canonical_id is None
     assert stored.detected_updated_at is None
     assert await is_untouched(repo, first)
     assert await is_untouched(repo, second)
@@ -318,7 +322,7 @@ async def test_multiple_candidates_leave_observation_unlinked() -> None:
         title=first.business_fields.title,
         region=first.business_fields.region,
     )
-    assert list(await repo.find_domain_candidates(key)) == [first, second]
+    assert list(await repo.find_canonical_candidates(key)) == [first, second]
 
 
 # --------------------------------------------------------------------------
@@ -328,14 +332,14 @@ async def test_multiple_candidates_leave_observation_unlinked() -> None:
 
 async def test_repeated_unlinked_sighting_links_once_ambiguity_resolves() -> None:
     repo = InMemoryVacancyRepository()
-    first = make_domain_vacancy()
-    second = make_domain_vacancy()
-    await repo.save_domain_vacancy(first)
-    await repo.save_domain_vacancy(second)
+    first = make_canonical_vacancy()
+    second = make_canonical_vacancy()
+    await repo.save_canonical_vacancy(first)
+    await repo.save_canonical_vacancy(second)
     await resolve_vacancy_snapshot(make_source_vacancy_snapshot(ref=HH_REF), repo)
     # Moving the second candidate out of the window leaves one duplicate.
     narrowed_second = replace(second, published_at=BEYOND_WINDOW_PUBLISHED)
-    await repo.save_domain_vacancy(narrowed_second)
+    await repo.save_canonical_vacancy(narrowed_second)
     stored = await repo.find_source_vacancy(HH_REF)
     assert stored is not None
 
@@ -343,22 +347,22 @@ async def test_repeated_unlinked_sighting_links_once_ambiguity_resolves() -> Non
 
     after = await repo.find_source_vacancy(HH_REF)
     assert after is not None
-    assert after.domain_id == first.id
+    assert after.canonical_id == first.id
     assert after.detected_updated_at == LATER_SEEN
     assert after.published_at == PUBLISHED_AT
-    rebuilt = await domain_of(repo, HH_REF)
+    rebuilt = await canonical_of(repo, HH_REF)
     assert rebuilt.business_fields.description == "new"
-    narrowed = await stored_domain(repo, narrowed_second)
+    narrowed = await stored_canonical(repo, narrowed_second)
     assert narrowed is not None
     assert narrowed.business_fields.description is None
 
 
 async def test_still_ambiguous_unlinked_sighting_stays_unlinked() -> None:
     repo = InMemoryVacancyRepository()
-    first = make_domain_vacancy()
-    second = make_domain_vacancy()
-    await repo.save_domain_vacancy(first)
-    await repo.save_domain_vacancy(second)
+    first = make_canonical_vacancy()
+    second = make_canonical_vacancy()
+    await repo.save_canonical_vacancy(first)
+    await repo.save_canonical_vacancy(second)
     await resolve_vacancy_snapshot(make_source_vacancy_snapshot(ref=HH_REF), repo)
     stored = await repo.find_source_vacancy(HH_REF)
     assert stored is not None
@@ -367,7 +371,7 @@ async def test_still_ambiguous_unlinked_sighting_stays_unlinked() -> None:
 
     after = await repo.find_source_vacancy(HH_REF)
     assert after is not None
-    assert after.domain_id is None
+    assert after.canonical_id is None
     assert after.last_seen_at == LATER_SEEN
     assert after.detected_updated_at is None
     assert await is_untouched(repo, first)
@@ -381,7 +385,7 @@ async def test_still_ambiguous_unlinked_sighting_stays_unlinked() -> None:
 
 async def test_linked_sighting_without_changes_only_touches_last_seen() -> None:
     repo = InMemoryVacancyRepository()
-    stored, domain = await link(repo, make_source_vacancy(ref=HH_REF))
+    stored, canonical = await link(repo, make_source_vacancy(ref=HH_REF))
 
     await resolve_vacancy_snapshot(reobserve(stored), repo)
 
@@ -390,12 +394,12 @@ async def test_linked_sighting_without_changes_only_touches_last_seen() -> None:
     assert after.last_seen_at == LATER_SEEN
     assert after.detected_updated_at is None
     assert replace(after, last_seen_at=stored.last_seen_at) == stored
-    assert await is_untouched(repo, domain)
+    assert await is_untouched(repo, canonical)
 
 
 async def test_linked_sighting_without_changes_keeps_detected_stamp() -> None:
     repo = InMemoryVacancyRepository()
-    stored, domain = await link(
+    stored, canonical = await link(
         repo,
         replace(make_source_vacancy(ref=HH_REF), detected_updated_at=LAST_SEEN_AT),
     )
@@ -405,7 +409,7 @@ async def test_linked_sighting_without_changes_keeps_detected_stamp() -> None:
     after = await repo.find_source_vacancy(HH_REF)
     assert after is not None
     assert after.detected_updated_at == LAST_SEEN_AT
-    assert await is_untouched(repo, domain)
+    assert await is_untouched(repo, canonical)
 
 
 @pytest.mark.parametrize(
@@ -420,7 +424,7 @@ async def test_linked_sighting_with_changes_updates_detected_stamp(
     change: dict[str, Any], field: str
 ) -> None:
     repo = InMemoryVacancyRepository()
-    stored, domain = await link(repo, make_source_vacancy(ref=HH_REF))
+    stored, canonical = await link(repo, make_source_vacancy(ref=HH_REF))
     snapshot = reobserve(stored, **change)
 
     await resolve_vacancy_snapshot(snapshot, repo)
@@ -432,9 +436,9 @@ async def test_linked_sighting_with_changes_updates_detected_stamp(
         snapshot.business_fields, field
     )
     assert after.published_at == stored.published_at
-    assert after.domain_id == domain.id
-    rebuilt = await domain_of(repo, HH_REF)
-    assert rebuilt.id == domain.id
+    assert after.canonical_id == canonical.id
+    rebuilt = await canonical_of(repo, HH_REF)
+    assert rebuilt.id == canonical.id
     assert getattr(rebuilt.business_fields, field) == getattr(
         snapshot.business_fields, field
     )
@@ -457,7 +461,7 @@ async def test_linked_change_never_touches_published_at() -> None:
     after = await repo.find_source_vacancy(HH_REF)
     assert after is not None
     assert after.published_at == PUBLISHED_AT
-    rebuilt = await domain_of(repo, HH_REF)
+    rebuilt = await canonical_of(repo, HH_REF)
     assert rebuilt.published_at == PUBLISHED_AT
 
 
@@ -473,7 +477,7 @@ async def test_linked_observation_keeps_link_when_key_fields_drift(
     change: dict[str, Any],
 ) -> None:
     repo = InMemoryVacancyRepository()
-    stored, domain = await link(repo, make_source_vacancy(ref=HH_REF))
+    stored, canonical = await link(repo, make_source_vacancy(ref=HH_REF))
     snapshot = reobserve(stored, **change)
     drifted = next(iter(change))
 
@@ -481,9 +485,9 @@ async def test_linked_observation_keeps_link_when_key_fields_drift(
 
     after = await repo.find_source_vacancy(HH_REF)
     assert after is not None
-    assert after.domain_id == domain.id
-    rebuilt = await domain_of(repo, HH_REF)
-    assert rebuilt.id == domain.id
+    assert after.canonical_id == canonical.id
+    rebuilt = await canonical_of(repo, HH_REF)
+    assert rebuilt.id == canonical.id
     assert getattr(rebuilt.business_fields, drifted) == getattr(
         snapshot.business_fields, drifted
     )
@@ -499,13 +503,13 @@ async def test_linked_deactivation_updates_snapshot_but_not_lifecycle() -> None:
     assert after is not None
     assert after.is_active is False
     assert after.detected_updated_at == LATER_SEEN
-    rebuilt = await domain_of(repo, HH_REF)
+    rebuilt = await canonical_of(repo, HH_REF)
     assert rebuilt.inactive_since is None
 
 
 async def test_linked_multiple_changes_apply_all_at_once() -> None:
     repo = InMemoryVacancyRepository()
-    _, domain = await link(repo, make_source_vacancy(ref=HH_REF))
+    _, canonical = await link(repo, make_source_vacancy(ref=HH_REF))
 
     await resolve_vacancy_snapshot(
         make_source_vacancy_snapshot(
@@ -526,8 +530,8 @@ async def test_linked_multiple_changes_apply_all_at_once() -> None:
     assert after.business_fields.title == OTHER_TITLE
     assert after.business_fields.employer == OTHER_EMPLOYER
     assert after.business_fields.region == OTHER_REGION
-    rebuilt = await domain_of(repo, HH_REF)
-    assert rebuilt.id == domain.id
+    rebuilt = await canonical_of(repo, HH_REF)
+    assert rebuilt.id == canonical.id
     assert rebuilt.business_fields.title == OTHER_TITLE
     assert rebuilt.business_fields.employer == OTHER_EMPLOYER
     assert rebuilt.business_fields.region == OTHER_REGION
@@ -548,7 +552,7 @@ def test_business_fields_annotation_on_vacancy_models() -> None:
         "SourceRef": SourceRef,
         "VacancyBusinessFields": VacancyBusinessFields,
     }
-    for cls in (SourceVacancySnapshot, SourceVacancy, DomainVacancy):
+    for cls in (SourceVacancySnapshot, SourceVacancy, CanonicalVacancy):
         annotations = get_type_hints(cls, localns=localns)
         assert annotations["business_fields"] is VacancyBusinessFields
 
@@ -584,13 +588,13 @@ async def test_first_observation_without_reported_date_uses_collection_time() ->
 async def test_sighting_date_beyond_window_uses_frozen_record_published_at() -> None:
     """The dedup window uses the record's frozen published_at, not the snapshot's."""
     repo = InMemoryVacancyRepository()
-    first = make_domain_vacancy()
-    second = make_domain_vacancy()
-    await repo.save_domain_vacancy(first)
-    await repo.save_domain_vacancy(second)
+    first = make_canonical_vacancy()
+    second = make_canonical_vacancy()
+    await repo.save_canonical_vacancy(first)
+    await repo.save_canonical_vacancy(second)
     await resolve_vacancy_snapshot(make_source_vacancy_snapshot(ref=HH_REF), repo)
     narrowed_second = replace(second, published_at=BEYOND_WINDOW_PUBLISHED)
-    await repo.save_domain_vacancy(narrowed_second)
+    await repo.save_canonical_vacancy(narrowed_second)
 
     await resolve_vacancy_snapshot(
         make_source_vacancy_snapshot(
@@ -603,7 +607,7 @@ async def test_sighting_date_beyond_window_uses_frozen_record_published_at() -> 
 
     stored = await repo.find_source_vacancy(HH_REF)
     assert stored is not None
-    assert stored.domain_id == first.id
+    assert stored.canonical_id == first.id
     assert stored.published_at == PUBLISHED_AT
     assert first.business_fields.region is not None
     key = CandidateKey(
@@ -611,13 +615,13 @@ async def test_sighting_date_beyond_window_uses_frozen_record_published_at() -> 
         title=first.business_fields.title,
         region=first.business_fields.region,
     )
-    assert list(await repo.find_domain_candidates(key)) == [first, narrowed_second]
+    assert list(await repo.find_canonical_candidates(key)) == [first, narrowed_second]
 
 
 async def test_custom_window_widens_duplicate_search() -> None:
     repo = InMemoryVacancyRepository()
-    existing = make_domain_vacancy(published_at=PUBLISHED_AT - timedelta(days=40))
-    await repo.save_domain_vacancy(existing)
+    existing = make_canonical_vacancy(published_at=PUBLISHED_AT - timedelta(days=40))
+    await repo.save_canonical_vacancy(existing)
 
     await resolve_vacancy_snapshot(
         make_source_vacancy_snapshot(ref=HH_REF), repo, window=timedelta(days=60)
@@ -625,7 +629,7 @@ async def test_custom_window_widens_duplicate_search() -> None:
 
     stored = await repo.find_source_vacancy(HH_REF)
     assert stored is not None
-    assert stored.domain_id == existing.id
+    assert stored.canonical_id == existing.id
 
 
 async def test_repeated_identical_resolutions_are_idempotent() -> None:
@@ -634,12 +638,12 @@ async def test_repeated_identical_resolutions_are_idempotent() -> None:
 
     await resolve_vacancy_snapshot(candidate, repo)
     snapshot = await repo.find_source_vacancy(HH_REF)
-    domain = await domain_of(repo, HH_REF)
+    canonical = await canonical_of(repo, HH_REF)
 
     await resolve_vacancy_snapshot(candidate, repo)
 
     assert await repo.find_source_vacancy(HH_REF) == snapshot
-    assert await domain_of(repo, HH_REF) is domain
+    assert await canonical_of(repo, HH_REF) is canonical
 
 
 # --------------------------------------------------------------------------
@@ -649,12 +653,12 @@ async def test_repeated_identical_resolutions_are_idempotent() -> None:
 
 async def test_unlinked_sighting_without_changes_links() -> None:
     repo = InMemoryVacancyRepository()
-    first = make_domain_vacancy()
-    second = make_domain_vacancy()
-    await repo.save_domain_vacancy(first)
-    await repo.save_domain_vacancy(second)
+    first = make_canonical_vacancy()
+    second = make_canonical_vacancy()
+    await repo.save_canonical_vacancy(first)
+    await repo.save_canonical_vacancy(second)
     await resolve_vacancy_snapshot(make_source_vacancy_snapshot(ref=HH_REF), repo)
-    await repo.save_domain_vacancy(
+    await repo.save_canonical_vacancy(
         replace(
             second,
             business_fields=replace(second.business_fields, title=OTHER_TITLE),
@@ -667,7 +671,7 @@ async def test_unlinked_sighting_without_changes_links() -> None:
 
     after = await repo.find_source_vacancy(HH_REF)
     assert after is not None
-    assert after.domain_id == first.id
+    assert after.canonical_id == first.id
     assert after.detected_updated_at is None
 
 
@@ -678,7 +682,7 @@ async def test_unlinked_sighting_without_changes_links() -> None:
 
 async def test_linked_reactivation_updates_snapshot_and_detection_stamp() -> None:
     repo = InMemoryVacancyRepository()
-    stored, domain = await link(
+    stored, canonical = await link(
         repo,
         replace(make_source_vacancy(ref=HH_REF), is_active=False),
     )
@@ -689,6 +693,6 @@ async def test_linked_reactivation_updates_snapshot_and_detection_stamp() -> Non
     assert after is not None
     assert after.is_active is True
     assert after.detected_updated_at == LATER_SEEN
-    rebuilt = await domain_of(repo, HH_REF)
-    assert rebuilt.id == domain.id
+    rebuilt = await canonical_of(repo, HH_REF)
+    assert rebuilt.id == canonical.id
     assert rebuilt.inactive_since is None

@@ -2,7 +2,7 @@
 
 from uuid6 import uuid7
 
-from vacancy_aggregator.core.models.domain_vacancy import DomainVacancy
+from vacancy_aggregator.core.models.canonical_vacancy import CanonicalVacancy
 from vacancy_aggregator.core.models.enums import (
     Currency,
     EmploymentType,
@@ -30,8 +30,8 @@ from vacancy_aggregator.core.models.values import (
 
 __all__ = [
     "CandidateKey",
+    "CanonicalVacancy",
     "Currency",
-    "DomainVacancy",
     "Employer",
     "EmploymentType",
     "Experience",

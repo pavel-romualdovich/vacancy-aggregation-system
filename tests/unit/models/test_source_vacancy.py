@@ -42,10 +42,10 @@ def test_accepts_normalized_skills() -> None:
     assert vacancy.business_fields.skills == frozenset({"python", "django"})
 
 
-def test_domain_id_defaults_to_none() -> None:
-    assert make_source_vacancy().domain_id is None
+def test_canonical_id_defaults_to_none() -> None:
+    assert make_source_vacancy().canonical_id is None
 
 
-def test_domain_id_is_settable() -> None:
-    domain_id = uuid7()
-    assert make_source_vacancy(domain_id=domain_id).domain_id == domain_id
+def test_canonical_id_is_settable() -> None:
+    canonical_id = uuid7()
+    assert make_source_vacancy(canonical_id=canonical_id).canonical_id == canonical_id

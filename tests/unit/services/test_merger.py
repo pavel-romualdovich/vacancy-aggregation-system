@@ -1,4 +1,4 @@
-"""Tests for the build_domain_vacancy merge service."""
+"""Tests for the build_canonical_vacancy merge service."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from vacancy_aggregator.core.models import (
     Title,
     WorkFormat,
 )
-from vacancy_aggregator.core.services.merger import build_domain_vacancy
+from vacancy_aggregator.core.services.merger import build_canonical_vacancy
 
 NEWER_PUBLISHED = PUBLISHED_AT + timedelta(days=1)
 DETECTED_LATER = PUBLISHED_AT + timedelta(days=2)
@@ -50,7 +50,7 @@ def make_fresh_source(**overrides: Any) -> SourceVacancy:
 
 def test_raises_on_empty_input() -> None:
     with pytest.raises(ValueError, match="at least one"):
-        build_domain_vacancy([])
+        build_canonical_vacancy([])
 
 
 def test_single_source_is_projected() -> None:
@@ -63,7 +63,7 @@ def test_single_source_is_projected() -> None:
         region=Region("moscow"),
         skills=Skills(["python", "django"]),
     )
-    vacancy = build_domain_vacancy([source])
+    vacancy = build_canonical_vacancy([source])
     assert vacancy.business_fields.title == "python developer"
     assert vacancy.business_fields.employer == "acme"
     assert vacancy.business_fields.description == "desc"
@@ -80,14 +80,15 @@ def test_identical_values_are_preserved() -> None:
         make_source_vacancy(ref=SourceRef("hh", "1"), region=Region("moscow")),
         make_source_vacancy(ref=SourceRef("hh", "2"), region=Region("moscow")),
     ]
-    assert build_domain_vacancy(sources).business_fields.region == "moscow"
+    assert build_canonical_vacancy(sources).business_fields.region == "moscow"
 
 
 def test_non_empty_wins_over_empty_regardless_of_freshness() -> None:
     fresher = make_fresh_source(description=None)
     older = make_source_vacancy(ref=SourceRef("hh", "2"), description="filled")
     assert (
-        build_domain_vacancy([fresher, older]).business_fields.description == "filled"
+        build_canonical_vacancy([fresher, older]).business_fields.description
+        == "filled"
     )
 
 
@@ -98,7 +99,9 @@ def test_fresher_value_wins_when_both_present() -> None:
         detected_updated_at=PUBLISHED_AT,
     )
     fresher = make_fresh_source(ref=SourceRef("hh", "2"), description="new")
-    assert build_domain_vacancy([older, fresher]).business_fields.description == "new"
+    assert (
+        build_canonical_vacancy([older, fresher]).business_fields.description == "new"
+    )
 
 
 def test_freshness_falls_back_to_published_at() -> None:
@@ -108,20 +111,22 @@ def test_freshness_falls_back_to_published_at() -> None:
         description="new",
         published_at=NEWER_PUBLISHED,
     )
-    assert build_domain_vacancy([older, fresher]).business_fields.description == "new"
+    assert (
+        build_canonical_vacancy([older, fresher]).business_fields.description == "new"
+    )
 
 
 def test_equal_freshness_prefers_smaller_source() -> None:
     source_larger = make_source_vacancy(ref=source_ref("zz"), description="second")
     source_smaller = make_source_vacancy(ref=source_ref("aa"), description="first")
-    vacancy = build_domain_vacancy([source_larger, source_smaller])
+    vacancy = build_canonical_vacancy([source_larger, source_smaller])
     assert vacancy.business_fields.description == "first"
 
 
 def test_equal_freshness_and_source_id_prefers_smaller_source() -> None:
     first = make_source_vacancy(ref=source_ref("hh"), description="from_hh")
     second = make_source_vacancy(ref=source_ref("sj"), description="from_sj")
-    vacancy = build_domain_vacancy([first, second])
+    vacancy = build_canonical_vacancy([first, second])
     assert vacancy.business_fields.description == "from_hh"
 
 
@@ -133,8 +138,8 @@ def test_result_is_order_independent() -> None:
     )
     fresher = make_fresh_source(ref=SourceRef("hh", "a"), description="new")
 
-    forward = build_domain_vacancy([older, fresher])
-    backward = build_domain_vacancy([fresher, older])
+    forward = build_canonical_vacancy([older, fresher])
+    backward = build_canonical_vacancy([fresher, older])
 
     assert (
         forward.business_fields.description
@@ -158,7 +163,7 @@ def test_input_sources_are_not_mutated() -> None:
         source.business_fields.skills,
         source.detected_updated_at,
     )
-    build_domain_vacancy([source])
+    build_canonical_vacancy([source])
     assert (
         source.business_fields.description,
         source.business_fields.region,
@@ -172,7 +177,7 @@ def test_all_empty_optional_fields_merge_to_none() -> None:
         make_source_vacancy(ref=SourceRef("hh", "1"), region=None),
         make_source_vacancy(ref=SourceRef("hh", "2"), region=None),
     ]
-    vacancy = build_domain_vacancy(sources)
+    vacancy = build_canonical_vacancy(sources)
     assert vacancy.business_fields.description is None
     assert vacancy.business_fields.region is None
     assert vacancy.business_fields.salary is None
@@ -211,7 +216,7 @@ def test_all_scalar_fields_merge_by_freshness(
         business_fields=replace(fresher.business_fields, **{field: fresher_value}),
     )
 
-    vacancy = build_domain_vacancy([older, fresher])
+    vacancy = build_canonical_vacancy([older, fresher])
     assert getattr(vacancy.business_fields, field) == fresher_value
 
 
@@ -225,7 +230,7 @@ def test_detected_updated_at_outranks_published_at() -> None:
         description="from_published",
         published_at=NEWER_PUBLISHED,
     )
-    vacancy = build_domain_vacancy([newer_published, with_detected])
+    vacancy = build_canonical_vacancy([newer_published, with_detected])
     assert vacancy.business_fields.description == "from_detected"
 
 
@@ -236,7 +241,7 @@ def test_skills_are_union() -> None:
             ref=SourceRef("hh", "2"), skills=Skills(["django", "python"])
         ),
     ]
-    assert build_domain_vacancy(sources).business_fields.skills == Skills(
+    assert build_canonical_vacancy(sources).business_fields.skills == Skills(
         ["python", "django"]
     )
 
@@ -246,7 +251,7 @@ def test_published_at_is_max_across_sources() -> None:
         make_source_vacancy(ref=SourceRef("hh", "1"), published_at=PUBLISHED_AT),
         make_source_vacancy(ref=SourceRef("hh", "2"), published_at=NEWER_PUBLISHED),
     ]
-    assert build_domain_vacancy(sources).published_at == NEWER_PUBLISHED
+    assert build_canonical_vacancy(sources).published_at == NEWER_PUBLISHED
 
 
 def test_published_at_is_not_affected_by_detected_updated_at() -> None:
@@ -258,7 +263,7 @@ def test_published_at_is_not_affected_by_detected_updated_at() -> None:
         ref=SourceRef("hh", "2"),
         published_at=NEWER_PUBLISHED,
     )
-    vacancy = build_domain_vacancy([fresher_detected, newer_published])
+    vacancy = build_canonical_vacancy([fresher_detected, newer_published])
     assert vacancy.published_at == NEWER_PUBLISHED
 
 
@@ -270,7 +275,7 @@ def test_salary_non_empty_wins_over_empty() -> None:
         make_source_vacancy(ref=SourceRef("hh", "1"), salary=None),
         make_source_vacancy(ref=SourceRef("hh", "2"), salary=salary),
     ]
-    assert build_domain_vacancy(sources).business_fields.salary == salary
+    assert build_canonical_vacancy(sources).business_fields.salary == salary
 
 
 def test_salary_fresher_wins_when_both_present() -> None:
@@ -288,4 +293,4 @@ def test_salary_fresher_wins_when_both_present() -> None:
         ),
         make_fresh_source(ref=SourceRef("hh", "2"), salary=fresher),
     ]
-    assert build_domain_vacancy(sources).business_fields.salary == fresher
+    assert build_canonical_vacancy(sources).business_fields.salary == fresher

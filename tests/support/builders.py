@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from vacancy_aggregator.core.models import (
-    DomainVacancy,
+    CanonicalVacancy,
     Employer,
     Region,
     SourceRef,
@@ -42,7 +42,7 @@ def make_source_vacancy(
     region: Region | None = DEFAULT_REGION,
     skills: Skills | None = None,
     detected_updated_at: datetime | None = None,
-    domain_id: UUID | None = None,
+    canonical_id: UUID | None = None,
 ) -> SourceVacancy:
     """Build a SourceVacancy with convenient defaults."""
     return SourceVacancy(
@@ -58,7 +58,7 @@ def make_source_vacancy(
         published_at=published_at,
         last_seen_at=last_seen_at,
         detected_updated_at=detected_updated_at,
-        domain_id=domain_id,
+        canonical_id=canonical_id,
     )
 
 
@@ -92,9 +92,9 @@ def make_source_vacancy_snapshot(
     )
 
 
-def make_domain_vacancy(
+def make_canonical_vacancy(
     *,
-    domain_id: UUID | None = None,
+    canonical_id: UUID | None = None,
     title: Title = DEFAULT_TITLE,
     published_at: datetime = PUBLISHED_AT,
     employer: Employer = DEFAULT_EMPLOYER,
@@ -103,10 +103,10 @@ def make_domain_vacancy(
     region: Region | None = DEFAULT_REGION,
     skills: Skills | None = None,
     inactive_since: datetime | None = None,
-) -> DomainVacancy:
-    """Build a DomainVacancy with convenient defaults."""
-    return DomainVacancy(
-        id=domain_id if domain_id is not None else uuid7(),
+) -> CanonicalVacancy:
+    """Build a CanonicalVacancy with convenient defaults."""
+    return CanonicalVacancy(
+        id=canonical_id if canonical_id is not None else uuid7(),
         business_fields=VacancyBusinessFields(
             title=title,
             employer=employer,

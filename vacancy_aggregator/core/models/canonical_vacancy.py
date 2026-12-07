@@ -1,4 +1,4 @@
-"""DomainVacancy — the single aggregated vacancy entity exposed to the API."""
+"""CanonicalVacancy — the single aggregated vacancy entity exposed to the API."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(kw_only=True)
-class DomainVacancy:
+class CanonicalVacancy:
     """One vacancy merged from all of its :class:`SourceVacancy` instances.
 
     The merged business data live in ``business_fields`` and result from the

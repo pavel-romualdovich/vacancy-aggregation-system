@@ -8,7 +8,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from uuid import UUID
 
-    from vacancy_aggregator.core.models.domain_vacancy import DomainVacancy
+    from vacancy_aggregator.core.models.canonical_vacancy import CanonicalVacancy
     from vacancy_aggregator.core.models.source_vacancy import SourceVacancy
     from vacancy_aggregator.core.models.values import CandidateKey, SourceRef
 
@@ -23,40 +23,42 @@ class InMemoryVacancyRepository:
     def __init__(self) -> None:
         """Create an empty repository."""
         self._sources: dict[SourceRef, SourceVacancy] = {}
-        self._domains: dict[UUID, DomainVacancy] = {}
+        self._canonicals: dict[UUID, CanonicalVacancy] = {}
 
     async def find_source_vacancy(self, ref: SourceRef) -> SourceVacancy | None:
         """Return the stored source vacancy for a ref, or None."""
         return self._sources.get(ref)
 
-    async def find_domain_candidates(
+    async def find_canonical_candidates(
         self, key: CandidateKey
-    ) -> Sequence[DomainVacancy]:
-        """Return all domain vacancies matching a dedup lookup key."""
+    ) -> Sequence[CanonicalVacancy]:
+        """Return all canonical vacancies matching a dedup lookup key."""
         return tuple(
-            domain
-            for domain in self._domains.values()
+            canonical
+            for canonical in self._canonicals.values()
             if (
-                domain.business_fields.employer,
-                domain.business_fields.title,
-                domain.business_fields.region,
+                canonical.business_fields.employer,
+                canonical.business_fields.title,
+                canonical.business_fields.region,
             )
             == (key.employer, key.title, key.region)
         )
 
-    async def find_sources_of(self, domain_id: UUID) -> Sequence[SourceVacancy]:
-        """Return every source vacancy linked to a domain vacancy."""
+    async def find_sources_of(self, canonical_id: UUID) -> Sequence[SourceVacancy]:
+        """Return every source vacancy linked to a canonical vacancy."""
         return tuple(
-            source for source in self._sources.values() if source.domain_id == domain_id
+            source
+            for source in self._sources.values()
+            if source.canonical_id == canonical_id
         )
 
     async def save_source_vacancy(self, source: SourceVacancy) -> None:
         """Persist a source vacancy, upserting by ref."""
         self._sources[source.ref] = source
 
-    async def save_domain_vacancy(self, domain: DomainVacancy) -> None:
-        """Persist a domain vacancy, upserting by id."""
-        self._domains[domain.id] = domain
+    async def save_canonical_vacancy(self, canonical: CanonicalVacancy) -> None:
+        """Persist a canonical vacancy, upserting by id."""
+        self._canonicals[canonical.id] = canonical
 
 
 class FailingRepositoryStub:
@@ -71,15 +73,15 @@ class FailingRepositoryStub:
         msg = "db unavailable"
         raise RuntimeError(msg)
 
-    async def find_domain_candidates(
+    async def find_canonical_candidates(
         self,
         key: CandidateKey,  # noqa: ARG002
-    ) -> Sequence[DomainVacancy]:
+    ) -> Sequence[CanonicalVacancy]:
         """Reject with an error."""
         msg = "db unavailable"
         raise RuntimeError(msg)
 
-    async def find_sources_of(self, domain_id: UUID) -> Sequence[SourceVacancy]:  # noqa: ARG002
+    async def find_sources_of(self, canonical_id: UUID) -> Sequence[SourceVacancy]:  # noqa: ARG002
         """Reject with an error."""
         msg = "db unavailable"
         raise RuntimeError(msg)
@@ -89,7 +91,7 @@ class FailingRepositoryStub:
         msg = "db unavailable"
         raise RuntimeError(msg)
 
-    async def save_domain_vacancy(self, domain: DomainVacancy) -> None:  # noqa: ARG002
+    async def save_canonical_vacancy(self, canonical: CanonicalVacancy) -> None:  # noqa: ARG002
         """Reject with an error."""
         msg = "db unavailable"
         raise RuntimeError(msg)

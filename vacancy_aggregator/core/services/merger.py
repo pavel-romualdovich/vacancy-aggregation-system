@@ -1,10 +1,10 @@
-"""Domain service: building a DomainVacancy from source vacancies."""
+"""Domain service: building a CanonicalVacancy from source vacancies."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from vacancy_aggregator.core.models.domain_vacancy import DomainVacancy
+from vacancy_aggregator.core.models.canonical_vacancy import CanonicalVacancy
 from vacancy_aggregator.core.models.vacancy_business_fields import (
     VacancyBusinessFields,
 )
@@ -17,8 +17,8 @@ if TYPE_CHECKING:
     from vacancy_aggregator.core.models.source_vacancy import SourceVacancy
 
 
-def build_domain_vacancy(sources: Sequence[SourceVacancy]) -> DomainVacancy:
-    """Merge source vacancies into a single domain vacancy.
+def build_canonical_vacancy(sources: Sequence[SourceVacancy]) -> CanonicalVacancy:
+    """Merge source vacancies into a single canonical vacancy.
 
     Rules: a non-empty value always wins over an empty one; when both are
     present and differ, the value from the fresher source is used. Freshness
@@ -41,7 +41,7 @@ def build_domain_vacancy(sources: Sequence[SourceVacancy]) -> DomainVacancy:
         ),
     )
 
-    return DomainVacancy(
+    return CanonicalVacancy(
         business_fields=VacancyBusinessFields(
             title=_require_field(
                 sources_by_preference,

@@ -1,4 +1,4 @@
-"""Contract: listing source vacancies linked to a domain vacancy."""
+"""Contract: listing source vacancies linked to a canonical vacancy."""
 
 from __future__ import annotations
 
@@ -28,25 +28,25 @@ async def test_returns_exactly_linked_sources(
     *,
     has_unrelated: bool,
 ) -> None:
-    """Sources of other domains and unlinked sources are not returned."""
-    domain_id = uuid7()
+    """Sources of other canonicals and unlinked sources are not returned."""
+    canonical_id = uuid7()
     linked = [
-        make_source_vacancy(ref=SourceRef("hh", str(index)), domain_id=domain_id)
+        make_source_vacancy(ref=SourceRef("hh", str(index)), canonical_id=canonical_id)
         for index in range(linked_count)
     ]
     unrelated = [
-        make_source_vacancy(ref=SourceRef("habr", "1"), domain_id=uuid7()),
-        make_source_vacancy(ref=SourceRef("habr", "2"), domain_id=None),
+        make_source_vacancy(ref=SourceRef("habr", "1"), canonical_id=uuid7()),
+        make_source_vacancy(ref=SourceRef("habr", "2"), canonical_id=None),
     ]
     for source in linked + (unrelated if has_unrelated else []):
         await repository.save_source_vacancy(source)
 
-    found = list(await repository.find_sources_of(domain_id))
+    found = list(await repository.find_sources_of(canonical_id))
     assert len(found) == linked_count
     assert {source.ref for source in found} == {source.ref for source in linked}
 
 
-async def test_returns_empty_for_unknown_domain(
+async def test_returns_empty_for_unknown_canonical(
     repository: VacancyRepository,
 ) -> None:
     assert list(await repository.find_sources_of(uuid7())) == []

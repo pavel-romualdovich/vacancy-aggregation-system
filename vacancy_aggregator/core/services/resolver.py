@@ -1,4 +1,4 @@
-"""Domain service: linking source vacancy snapshots to domain vacancies."""
+"""Domain service: linking source vacancy snapshots to canonical vacancies."""
 
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ from vacancy_aggregator.core.services.deduplicator import (
     candidate_key,
     is_duplicate,
 )
-from vacancy_aggregator.core.services.merger import build_domain_vacancy
+from vacancy_aggregator.core.services.merger import build_canonical_vacancy
 
 if TYPE_CHECKING:
     from datetime import timedelta
     from uuid import UUID
 
-    from vacancy_aggregator.core.models.domain_vacancy import DomainVacancy
+    from vacancy_aggregator.core.models.canonical_vacancy import CanonicalVacancy
     from vacancy_aggregator.core.models.source_vacancy_snapshot import (
         SourceVacancySnapshot,
     )
@@ -33,11 +33,11 @@ async def resolve_vacancy_snapshot(
     """Reconcile a single snapshot with the stored aggregate state.
 
     A snapshot whose source reference was never seen before materializes
-    the first source vacancy record and links it to a domain vacancy. A
-    record without a domain link is updated and the linking is retried:
-    with exactly one duplicate the record is attached and the domain
+    the first source vacancy record and links it to a canonical vacancy. A
+    record without a canonical link is updated and the linking is retried:
+    with exactly one duplicate the record is attached and the canonical
     refreshed, with several it stays unlinked until the ambiguity
-    resolves. A linked record is updated in place and its domain vacancy
+    resolves. A linked record is updated in place and its canonical vacancy
     is refreshed only when the business fields or the activity changed.
     """
     stored_source_vacancy = await repo.find_source_vacancy(snapshot.ref)
@@ -53,14 +53,14 @@ async def resolve_vacancy_snapshot(
         stored_source_vacancy, snapshot
     )
 
-    if stored_source_vacancy.domain_id is None:
+    if stored_source_vacancy.canonical_id is None:
         await _resolve_source_vacancy_linking(
             built_updated_source_vacancy, repo, window=window
         )
     else:
         await repo.save_source_vacancy(built_updated_source_vacancy)
         if _snapshot_changes_source_vacancy(stored_source_vacancy, snapshot):
-            await _refresh_domain_vacancy(stored_source_vacancy.domain_id, repo)
+            await _refresh_canonical_vacancy(stored_source_vacancy.canonical_id, repo)
 
 
 def _build_updated_source_vacancy(
@@ -111,39 +111,39 @@ async def _resolve_source_vacancy_linking(
     *,
     window: timedelta,
 ) -> None:
-    """Store the source vacancy record and link it to a domain vacancy.
+    """Store the source vacancy record and link it to a canonical vacancy.
 
-    With no duplicates a fresh domain vacancy is created and linked; with
-    exactly one the record is linked to it and the domain refreshed; with
+    With no duplicates a fresh canonical vacancy is created and linked; with
+    exactly one the record is linked to it and the canonical refreshed; with
     several the record is stored without a link until a later snapshot
     resolves the ambiguity.
     """
-    domain_duplicates = await _find_domain_duplicates(
+    canonical_duplicates = await _find_canonical_duplicates(
         source_vacancy, repo, window=window
     )
-    match domain_duplicates:
+    match canonical_duplicates:
         case []:
-            built_domain_vacancy = build_domain_vacancy([source_vacancy])
-            await repo.save_domain_vacancy(built_domain_vacancy)
+            built_canonical_vacancy = build_canonical_vacancy([source_vacancy])
+            await repo.save_canonical_vacancy(built_canonical_vacancy)
             await repo.save_source_vacancy(
-                replace(source_vacancy, domain_id=built_domain_vacancy.id)
+                replace(source_vacancy, canonical_id=built_canonical_vacancy.id)
             )
-        case [existing_domain_vacancy]:
+        case [existing_canonical_vacancy]:
             await repo.save_source_vacancy(
-                replace(source_vacancy, domain_id=existing_domain_vacancy.id)
+                replace(source_vacancy, canonical_id=existing_canonical_vacancy.id)
             )
-            await _refresh_domain_vacancy(existing_domain_vacancy.id, repo)
+            await _refresh_canonical_vacancy(existing_canonical_vacancy.id, repo)
         case _:
             await repo.save_source_vacancy(source_vacancy)
 
 
-async def _find_domain_duplicates(
+async def _find_canonical_duplicates(
     source_vacancy: SourceVacancy,
     repo: VacancyRepository,
     *,
     window: timedelta,
-) -> list[DomainVacancy]:
-    """Return the stored domain vacancies duplicating the given source record.
+) -> list[CanonicalVacancy]:
+    """Return the stored canonical vacancies duplicating the given source record.
 
     Candidates are looked up by the deduplication key; a record without a
     region cannot be a duplicate and yields no candidates.
@@ -151,22 +151,26 @@ async def _find_domain_duplicates(
     built_candidate_key = candidate_key(source_vacancy)
     if built_candidate_key is None:
         return []
-    candidate_domain_vacancies = await repo.find_domain_candidates(built_candidate_key)
+    candidate_canonical_vacancies = await repo.find_canonical_candidates(
+        built_candidate_key
+    )
     return [
-        existing_domain_vacancy
-        for existing_domain_vacancy in candidate_domain_vacancies
-        if is_duplicate(source_vacancy, existing_domain_vacancy, window=window)
+        existing_canonical_vacancy
+        for existing_canonical_vacancy in candidate_canonical_vacancies
+        if is_duplicate(source_vacancy, existing_canonical_vacancy, window=window)
     ]
 
 
-async def _refresh_domain_vacancy(
-    domain_vacancy_id: UUID,
+async def _refresh_canonical_vacancy(
+    canonical_vacancy_id: UUID,
     repo: VacancyRepository,
 ) -> None:
-    """Refresh a stored domain vacancy from its linked source records."""
-    linked_source_vacancies = await repo.find_sources_of(domain_vacancy_id)
+    """Refresh a stored canonical vacancy from its linked source records."""
+    linked_source_vacancies = await repo.find_sources_of(canonical_vacancy_id)
     if not linked_source_vacancies:
-        msg = f"domain vacancy {domain_vacancy_id} has no linked sources"
+        msg = f"canonical vacancy {canonical_vacancy_id} has no linked sources"
         raise LookupError(msg)
-    built_domain_vacancy = build_domain_vacancy(linked_source_vacancies)
-    await repo.save_domain_vacancy(replace(built_domain_vacancy, id=domain_vacancy_id))
+    built_canonical_vacancy = build_canonical_vacancy(linked_source_vacancies)
+    await repo.save_canonical_vacancy(
+        replace(built_canonical_vacancy, id=canonical_vacancy_id)
+    )
