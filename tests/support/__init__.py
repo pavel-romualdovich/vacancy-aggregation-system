@@ -18,6 +18,7 @@ from tests.support.stubs import (
     InMemoryVacancyRepository,
     IntermittentSourceStub,
     SecondSourceStub,
+    SelectiveFailingRepositoryStub,
 )
 
 __all__ = [
@@ -32,6 +33,7 @@ __all__ = [
     "IncrementalSourceStub",
     "IntermittentSourceStub",
     "SecondSourceStub",
+    "SelectiveFailingRepositoryStub",
     "make_canonical_vacancy",
     "make_source_state",
     "make_source_vacancy",

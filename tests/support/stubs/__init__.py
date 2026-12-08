@@ -4,6 +4,7 @@ from tests.support.stubs.base import BaseVacancySourceStub
 from tests.support.stubs.repositories import (
     FailingRepositoryStub,
     InMemoryVacancyRepository,
+    SelectiveFailingRepositoryStub,
 )
 from tests.support.stubs.sources import (
     BaseExceptionSourceStub,
@@ -28,4 +29,5 @@ __all__ = [
     "IncrementalSourceStub",
     "IntermittentSourceStub",
     "SecondSourceStub",
+    "SelectiveFailingRepositoryStub",
 ]

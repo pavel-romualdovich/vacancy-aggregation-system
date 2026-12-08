@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Collection, Sequence
     from datetime import datetime
     from uuid import UUID
 
@@ -84,6 +84,23 @@ class InMemoryVacancyRepository:
     async def save_source_state(self, state: SourceState) -> None:
         """Persist source state, upserting by source_key."""
         self._source_states[state.source_key] = state
+
+
+class SelectiveFailingRepositoryStub(InMemoryVacancyRepository):
+    """In-memory repository that fails the first lookup of selected refs."""
+
+    def __init__(self, failing_refs: Collection[SourceRef]) -> None:
+        super().__init__()
+        self._failing_refs = frozenset(failing_refs)
+        self._already_failed: set[SourceRef] = set()
+
+    async def find_source_vacancy(self, ref: SourceRef) -> SourceVacancy | None:
+        """Reject the first lookup of a selected ref and delegate afterwards."""
+        if ref in self._failing_refs and ref not in self._already_failed:
+            self._already_failed.add(ref)
+            msg = "selected source vacancy unavailable"
+            raise RuntimeError(msg)
+        return await super().find_source_vacancy(ref)
 
 
 class FailingRepositoryStub:

@@ -60,3 +60,10 @@ class Specialization(StrEnum):
     DESIGN = "design"
     PRODUCT_MANAGER = "product_manager"
     OTHER = "other"
+
+
+class FullCollectionStatus(StrEnum):
+    """Outcome of a full vacancy collection from a source."""
+
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
