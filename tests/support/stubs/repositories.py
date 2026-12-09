@@ -49,6 +49,23 @@ class InMemoryVacancyRepository:
                 deactivated.append(updated)
         return tuple(deactivated)
 
+    async def delete_inactive_canonical_vacancies(
+        self, *, inactive_since_before: datetime
+    ) -> Sequence[CanonicalVacancy]:
+        """Atomically delete matching canonical vacancies and their sources."""
+        deleted: list[CanonicalVacancy] = []
+        for canonical_id, canonical in list(self._canonicals.items()):
+            if (
+                canonical.inactive_since is not None
+                and canonical.inactive_since < inactive_since_before
+            ):
+                deleted.append(canonical)
+                del self._canonicals[canonical_id]
+                for ref, source in list(self._sources.items()):
+                    if source.canonical_id == canonical_id:
+                        del self._sources[ref]
+        return tuple(deleted)
+
     async def find_canonical_candidates(
         self, key: CandidateKey
     ) -> Sequence[CanonicalVacancy]:
@@ -130,6 +147,15 @@ class FailingRepositoryStub:
         *,
         last_seen_before: datetime,  # noqa: ARG002
     ) -> Sequence[SourceVacancy]:
+        """Reject with an error."""
+        msg = "db unavailable"
+        raise RuntimeError(msg)
+
+    async def delete_inactive_canonical_vacancies(
+        self,
+        *,
+        inactive_since_before: datetime,  # noqa: ARG002
+    ) -> Sequence[CanonicalVacancy]:
         """Reject with an error."""
         msg = "db unavailable"
         raise RuntimeError(msg)

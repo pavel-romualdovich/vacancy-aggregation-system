@@ -40,6 +40,19 @@ class VacancyRepository(Protocol):
         """
         ...
 
+    async def delete_inactive_canonical_vacancies(
+        self, *, inactive_since_before: datetime
+    ) -> Sequence[CanonicalVacancy]:
+        """Atomically delete inactive canonical vacancies and their sources.
+
+        Only canonical vacancies with ``inactive_since`` strictly earlier
+        than ``inactive_since_before`` are deleted. Active vacancies have no
+        ``inactive_since`` and never match. Every source vacancy linked to a
+        deleted canonical vacancy is deleted with it. The returned records
+        are already deleted, so a repeated call returns an empty sequence.
+        """
+        ...
+
     async def find_canonical_candidates(
         self, key: CandidateKey
     ) -> Sequence[CanonicalVacancy]:
