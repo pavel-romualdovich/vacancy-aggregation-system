@@ -154,6 +154,16 @@ async def test_first_observation_creates_canonical() -> None:
     assert list(await repo.find_sources_of(canonical.id)) == [stored]
 
 
+async def test_first_observation_reported_inactive_makes_canonical_inactive() -> None:
+    repo = InMemoryVacancyRepository()
+    candidate = make_source_vacancy_snapshot(ref=HH_REF, is_active=False)
+
+    await resolve_vacancy_snapshot(candidate, repo)
+
+    canonical = await canonical_of(repo, HH_REF)
+    assert canonical.inactive_since == candidate.collected_at
+
+
 async def test_missing_region_skips_candidate_search_and_creates() -> None:
     repo = InMemoryVacancyRepository()
     neighbour = make_canonical_vacancy()
@@ -493,7 +503,7 @@ async def test_linked_observation_keeps_link_when_key_fields_drift(
     )
 
 
-async def test_linked_deactivation_updates_snapshot_but_not_lifecycle() -> None:
+async def test_linked_deactivation_updates_snapshot_and_lifecycle() -> None:
     repo = InMemoryVacancyRepository()
     stored, _ = await link(repo, make_source_vacancy(ref=HH_REF))
 
@@ -504,7 +514,7 @@ async def test_linked_deactivation_updates_snapshot_but_not_lifecycle() -> None:
     assert after.is_active is False
     assert after.detected_updated_at == LATER_SEEN
     rebuilt = await canonical_of(repo, HH_REF)
-    assert rebuilt.inactive_since is None
+    assert rebuilt.inactive_since == LATER_SEEN
 
 
 async def test_linked_multiple_changes_apply_all_at_once() -> None:
@@ -693,6 +703,28 @@ async def test_linked_reactivation_updates_snapshot_and_detection_stamp() -> Non
     assert after is not None
     assert after.is_active is True
     assert after.detected_updated_at == LATER_SEEN
+    rebuilt = await canonical_of(repo, HH_REF)
+    assert rebuilt.id == canonical.id
+    assert rebuilt.inactive_since is None
+
+
+async def test_linked_reactivation_clears_inactive_since() -> None:
+    repo = InMemoryVacancyRepository()
+    stored, canonical = await link(repo, make_source_vacancy(ref=HH_REF))
+    await resolve_vacancy_snapshot(reobserve(stored, is_active=False), repo)
+    deactivated = await repo.find_source_vacancy(HH_REF)
+    assert deactivated is not None
+    assert (await canonical_of(repo, HH_REF)).inactive_since == LATER_SEEN
+
+    await resolve_vacancy_snapshot(
+        reobserve(
+            deactivated,
+            collected_at=MUCH_LATER_SEEN,
+            is_active=True,
+        ),
+        repo,
+    )
+
     rebuilt = await canonical_of(repo, HH_REF)
     assert rebuilt.id == canonical.id
     assert rebuilt.inactive_since is None

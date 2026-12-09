@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -32,19 +33,21 @@ class InMemoryVacancyRepository:
         """Return the stored source vacancy for a ref, or None."""
         return self._sources.get(ref)
 
-    async def find_active_source_vacancies(
+    async def deactivate_source_vacancies(
         self, source_key: str, *, last_seen_before: datetime
     ) -> Sequence[SourceVacancy]:
-        """Return active source vacancies last seen before a moment."""
-        return tuple(
-            source
-            for source in self._sources.values()
+        """Atomically deactivate matching source vacancies and return them."""
+        deactivated: list[SourceVacancy] = []
+        for ref, source in list(self._sources.items()):
             if (
                 source.ref.source == source_key
                 and source.is_active
                 and source.last_seen_at < last_seen_before
-            )
-        )
+            ):
+                updated = replace(source, is_active=False)
+                self._sources[ref] = updated
+                deactivated.append(updated)
+        return tuple(deactivated)
 
     async def find_canonical_candidates(
         self, key: CandidateKey
@@ -60,6 +63,12 @@ class InMemoryVacancyRepository:
             )
             == (key.employer, key.title, key.region)
         )
+
+    async def find_canonical_vacancy(
+        self, canonical_id: UUID
+    ) -> CanonicalVacancy | None:
+        """Return the stored canonical vacancy for an id, or None."""
+        return self._canonicals.get(canonical_id)
 
     async def find_sources_of(self, canonical_id: UUID) -> Sequence[SourceVacancy]:
         """Return every source vacancy linked to a canonical vacancy."""
@@ -115,7 +124,7 @@ class FailingRepositoryStub:
         msg = "db unavailable"
         raise RuntimeError(msg)
 
-    async def find_active_source_vacancies(
+    async def deactivate_source_vacancies(
         self,
         source_key: str,  # noqa: ARG002
         *,
@@ -129,6 +138,14 @@ class FailingRepositoryStub:
         self,
         key: CandidateKey,  # noqa: ARG002
     ) -> Sequence[CanonicalVacancy]:
+        """Reject with an error."""
+        msg = "db unavailable"
+        raise RuntimeError(msg)
+
+    async def find_canonical_vacancy(
+        self,
+        canonical_id: UUID,  # noqa: ARG002
+    ) -> CanonicalVacancy | None:
         """Reject with an error."""
         msg = "db unavailable"
         raise RuntimeError(msg)

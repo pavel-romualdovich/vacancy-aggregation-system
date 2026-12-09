@@ -28,13 +28,15 @@ class VacancyRepository(Protocol):
         """Return the stored source vacancy for a ref, or None."""
         ...
 
-    async def find_active_source_vacancies(
+    async def deactivate_source_vacancies(
         self, source_key: str, *, last_seen_before: datetime
     ) -> Sequence[SourceVacancy]:
-        """Return active source vacancies last seen before a moment.
+        """Atomically deactivate active source vacancies of one source.
 
         Only vacancies of ``source_key`` with ``last_seen_at`` strictly
-        earlier than ``last_seen_before`` are returned.
+        earlier than ``last_seen_before`` are deactivated. The returned
+        records are already deactivated, so a repeated call returns an empty
+        sequence.
         """
         ...
 
@@ -46,6 +48,12 @@ class VacancyRepository(Protocol):
         The result is a superset of the true duplicates: the caller still
         applies :func:`is_duplicate` to reach the verdict.
         """
+        ...
+
+    async def find_canonical_vacancy(
+        self, canonical_id: UUID
+    ) -> CanonicalVacancy | None:
+        """Return the stored canonical vacancy for an id, or None."""
         ...
 
     async def find_sources_of(self, canonical_id: UUID) -> Sequence[SourceVacancy]:

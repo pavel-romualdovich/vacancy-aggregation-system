@@ -14,7 +14,8 @@ from vacancy_aggregator.core.services.deduplicator import (
 from vacancy_aggregator.core.services.merger import build_canonical_vacancy
 
 if TYPE_CHECKING:
-    from datetime import timedelta
+    from collections.abc import Sequence
+    from datetime import datetime, timedelta
     from uuid import UUID
 
     from vacancy_aggregator.core.models.canonical_vacancy import CanonicalVacancy
@@ -60,7 +61,11 @@ async def resolve_vacancy_snapshot(
     else:
         await repo.save_source_vacancy(built_updated_source_vacancy)
         if _snapshot_changes_source_vacancy(stored_source_vacancy, snapshot):
-            await _refresh_canonical_vacancy(stored_source_vacancy.canonical_id, repo)
+            await refresh_canonical_vacancy(
+                stored_source_vacancy.canonical_id,
+                repo,
+                now=snapshot.collected_at,
+            )
 
 
 def _build_updated_source_vacancy(
@@ -124,6 +129,11 @@ async def _resolve_source_vacancy_linking(
     match canonical_duplicates:
         case []:
             built_canonical_vacancy = build_canonical_vacancy([source_vacancy])
+            if not source_vacancy.is_active:
+                built_canonical_vacancy = replace(
+                    built_canonical_vacancy,
+                    inactive_since=source_vacancy.last_seen_at,
+                )
             await repo.save_canonical_vacancy(built_canonical_vacancy)
             await repo.save_source_vacancy(
                 replace(source_vacancy, canonical_id=built_canonical_vacancy.id)
@@ -132,7 +142,11 @@ async def _resolve_source_vacancy_linking(
             await repo.save_source_vacancy(
                 replace(source_vacancy, canonical_id=existing_canonical_vacancy.id)
             )
-            await _refresh_canonical_vacancy(existing_canonical_vacancy.id, repo)
+            await refresh_canonical_vacancy(
+                existing_canonical_vacancy.id,
+                repo,
+                now=source_vacancy.last_seen_at,
+            )
         case _:
             await repo.save_source_vacancy(source_vacancy)
 
@@ -161,16 +175,50 @@ async def _find_canonical_duplicates(
     ]
 
 
-async def _refresh_canonical_vacancy(
+async def refresh_canonical_vacancy(
     canonical_vacancy_id: UUID,
     repo: VacancyRepository,
+    *,
+    now: datetime,
 ) -> None:
-    """Refresh a stored canonical vacancy from its linked source records."""
+    """Refresh a stored canonical vacancy from its linked source records.
+
+    The lifecycle follows the linked source records: the canonical vacancy is
+    active while at least one source vacancy is active. When all of them are
+    inactive, ``inactive_since`` keeps the existing value on a repeated
+    refresh or is set to ``now`` on the transition.
+    """
     linked_source_vacancies = await repo.find_sources_of(canonical_vacancy_id)
     if not linked_source_vacancies:
         msg = f"canonical vacancy {canonical_vacancy_id} has no linked sources"
         raise LookupError(msg)
+    stored_canonical_vacancy = await repo.find_canonical_vacancy(canonical_vacancy_id)
+    if stored_canonical_vacancy is None:
+        msg = f"canonical vacancy {canonical_vacancy_id} is not found"
+        raise LookupError(msg)
     built_canonical_vacancy = build_canonical_vacancy(linked_source_vacancies)
     await repo.save_canonical_vacancy(
-        replace(built_canonical_vacancy, id=canonical_vacancy_id)
+        replace(
+            built_canonical_vacancy,
+            id=canonical_vacancy_id,
+            inactive_since=_derive_inactive_since(
+                stored_canonical_vacancy,
+                linked_source_vacancies,
+                now=now,
+            ),
+        )
     )
+
+
+def _derive_inactive_since(
+    stored_canonical_vacancy: CanonicalVacancy,
+    linked_source_vacancies: Sequence[SourceVacancy],
+    *,
+    now: datetime,
+) -> datetime | None:
+    """Return the lifecycle marker for the refreshed canonical vacancy."""
+    if any(source.is_active for source in linked_source_vacancies):
+        return None
+    if stored_canonical_vacancy.inactive_since is not None:
+        return stored_canonical_vacancy.inactive_since
+    return now
