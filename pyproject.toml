@@ -5,6 +5,8 @@ description = "IT vacancy aggregation and analysis system"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "pydantic>=2.7,<3",
+    "pydantic-settings>=2.16,<3",
     "uuid6>=2025.0.1",
 ]
 
