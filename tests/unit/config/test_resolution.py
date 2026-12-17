@@ -12,7 +12,7 @@ from tests.support.config import (
     RequiredAppSettings,
 )
 
-from vacancy_aggregator.config import AppSettings
+from vacancy_aggregator.config import AppSettings, LoggingSection
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -140,8 +140,8 @@ def test_merges_partial_sections_across_sources(
     assert settings.probe.other == "dotenv-other"
 
 
-def test_empty_root_loads_without_sources() -> None:
-    assert AppSettings().model_dump() == {}
+def test_default_root_loads_without_sources() -> None:
+    assert AppSettings().logging == LoggingSection()
 
 
 def test_loaded_settings_are_frozen() -> None:

@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from pydantic import Field
 from pydantic_settings import (
     BaseSettings,
     SettingsConfigDict,
     TomlConfigSettingsSource,
 )
+
+from vacancy_aggregator.config.logging import LoggingSection
 
 if TYPE_CHECKING:
     from pydantic_settings import PydanticBaseSettingsSource
@@ -36,6 +39,8 @@ class AppSettings(BaseSettings):
         dotenv_filtering="only_existing",
         toml_file="config.toml",
     )
+
+    logging: LoggingSection = Field(default_factory=LoggingSection)
 
     @classmethod
     def settings_customise_sources(
